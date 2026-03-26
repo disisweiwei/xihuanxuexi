@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>互动中文：第一课</title>
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+    <style>
+        :root {
+            --primary: #5c67f2;
+            --secondary: #e6e9ff;
+            --accent: #ffb84d;
+            --success: #2ecc71;
+            --error: #e74c3c;
+            --text: #2c3e50;
+            --bg: #f9f9fb;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* 计分板 (Papan Skor) */
+        #global-score-board {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--accent);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-size: 1.2em;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+            transition: transform 0.2s;
+        }
+        .score-pop { animation: popScale 0.3s ease-out; }
+        @keyframes popScale { 50% { transform: scale(1.3); } 100% { transform: scale(1); } }
+
+        header {
+            background: white;
+            width: 100%;
+            text-align: center;
+            padding: 20px 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            position: sticky; top: 0; z-index: 100;
+        }
+
+        h1 { margin: 0; font-size: 2em; color: var(--primary); }
+        .subtitle { margin: 5px 0 0 0; color: #7f8c8d; }
+
+        .main-container {
+            width: 95%; max-width: 900px;
+            margin: 20px auto;
+            flex-grow: 1;
+        }
+
+        /* 导航栏 (Navigasi) */
+        .tabs {
+            display: flex;
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 20px 10px;
+            text-align: center;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: #7f8c8d;
+            border-bottom: 3px solid transparent;
+        }
+
+        .tab:hover { background-color: var(--secondary); color: var(--primary); }
+        .tab.active { color: var(--primary); border-bottom-color: var(--primary); background: white; }
+
+        .content { display: none; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .content.active { display: block; animation: fadeIn 0.5s ease; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h2 { text-align: center; color: var(--primary); margin-top: 0; }
+        .instr { text-align: center; color: #7f8c8d; margin-bottom: 20px; }
+        .btn {
+            background: var(--primary); color: white; border: none; padding: 12px 24px;
+            font-size: 1em; border-radius: 30px; cursor: pointer; transition: 0.2s;
+            display: inline-block; margin: 10px;
+        }
+        .btn:hover { opacity: 0.9; transform: translateY(-2px); }
+        .btn:active { transform: translateY(0); }
+        .btn-success { background-color: var(--success); }
+        .btn-error { background-color: var(--error); }
+
+        /* TAB 1: 气球游戏 (Balloon Game) */
+        .explanation { font-size: 1.3em; line-height: 1.6; text-align: center; margin-bottom: 20px; }
+        #balloon-game-area {
+            width: 100%; height: 400px;
+            background: #e0f7fa;
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid #b2ebf2;
+            cursor: crosshair;
+        }
+        .balloon {
+            width: 70px; height: 90px;
+            background-color: #ff758c;
+            border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+            position: absolute;
+            bottom: -100px;
+            display: flex; justify-content: center; align-items: center;
+            color: white; font-size: 2em; font-weight: bold;
+            box-shadow: inset -5px -10px rgba(0,0,0,0.1);
+            user-select: none;
+            transition: transform 0.1s ease-out;
+        }
+        .balloon:after {
+            content: ""; position: absolute; bottom: -15px; left: 35px;
+            width: 2px; height: 20px; background: rgba(0,0,0,0.2);
+        }
+        .balloon.v1 { background-color: #ff758c; }
+        .balloon.v2 { background-color: #5c67f2; }
+        .balloon.v3 { background-color: #ffb84d; }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(-600px) rotate(10deg); opacity: 0.8; }
+        }
+        .pop-effect { animation: popOut 0.3s ease-out forwards; }
+        @keyframes popOut { to { transform: scale(2); opacity: 0; } }
+
+        /* TAB 2: 口语练习 (Speaking Game) */
+        .reading-card { text-align: center; max-width: 500px; margin: 0 auto; }
+        .big-hanzi { font-size: 6em; margin: 10px 0; color: #333; }
+        .big-pinyin { font-size: 2em; color: var(--primary); margin-bottom: 20px; }
+        #speaking-feedback {
+            margin-top: 25px; font-size: 1.2em; line-height: 1.5; min-height: 60px; 
+            padding: 15px; background: #f0f0f0; border-radius: 10px; transition: 0.3s;
+        }
+
+        /* TAB 3: 书写练习 (Writing Game) */
+        .character-practice-zone { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+        #writing-mode-selector { text-align: center; margin-bottom: 20px; }
+        .mode-btn { background: #eee; color: #555; border: 1px solid #ccc; padding: 8px 16px; border-radius: 20px; cursor: pointer; margin: 0 5px; }
+        .mode-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .writer-containers { display: flex; gap: 20px; justify-content: center; }
+        .writer-box-wrap { border: 2px solid #eee; border-radius: 10px; padding: 15px; background: #fafafa; text-align: center;}
+        .writer-title { font-size: 1.2em; color: var(--primary); margin-bottom: 10px; font-weight: bold; }
+        .target-pinyin { color: #888; font-size: 0.9em; margin-top: 5px;}
+
+        /* TAB 4: 造句游戏 (Sentence Game) */
+        #sentence-game-content { text-align: center; }
+        .level-header {
+            background: var(--secondary); padding: 15px; border-radius: 10px;
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px;
+        }
+        .level-title { font-size: 1.2em; font-weight: bold; color: var(--primary); }
+        .progress-text { color: #7f8c8d; }
+        .game-main-area { min-height: 250px; }
+        .sentence-display { font-size: 1.5em; color: #555; font-style: italic; margin-bottom: 15px; letter-spacing: 2px;}
+        .drop-zone {
+            min-height: 70px; border: 3px dashed #ddd; border-radius: 10px;
+            margin: 20px 0; display: flex; justify-content: center; align-items: center;
+            gap: 10px; padding: 10px; background: #fff; flex-wrap: wrap; transition: 0.3s;
+        }
+        .drop-zone.correct-zone { border-color: var(--success); background-color: #e8f5e9; }
+        .drop-zone.error-zone { border-color: var(--error); background-color: #ffebee; }
+        .word-pool {
+            display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
+            margin-top: 20px; border-top: 1px solid #eee; padding-top: 20px;
+        }
+        .word {
+            background: white; border: 2px solid #5c67f2; color: #5c67f2;
+            padding: 10px 20px; font-size: 1.4em; border-radius: 8px;
+            cursor: pointer; user-select: none; transition: 0.2s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .word:hover { background: #5c67f2; color: white; transform: translateY(-2px); }
+        .word.used { opacity: 0.3; cursor: default; transform: none; background: #eee; border-color: #ccc; color: #888; pointer-events: none;}
+        .game-controls { margin-top: 20px; display: flex; justify-content: center; gap: 10px; }
+        #game-feedback-msg { margin-top: 15px; font-size: 1.2em; font-weight: bold; height: 25px; }
+
+        /* 弹窗样式 (Modal Reward Styles) */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); display: none;
+            justify-content: center; align-items: center; z-index: 2000;
+        }
+        .modal-content {
+            background: white; padding: 40px; border-radius: 20px;
+            text-align: center; max-width: 400px; width: 85%;
+            animation: modalScaleUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+        }
+        @keyframes modalScaleUp { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .modal-emoji { font-size: 6em; margin-bottom: 10px; line-height: 1; }
+        .modal-title { font-size: 2em; color: var(--primary); margin: 10px 0; font-weight: bold; }
+        .modal-desc { font-size: 1.2em; color: #555; margin-bottom: 25px; line-height: 1.5; }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1.5em; }
+            .tabs { flex-wrap: wrap; }
+            .tab { padding: 15px 5px; font-size: 0.9em; }
+            .writer-containers { flex-direction: column; gap: 10px; }
+            .word { font-size: 1.1em; padding: 8px 15px; }
+            #global-score-board { top: 10px; right: 10px; font-size: 1em; padding: 8px 15px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="global-score-board">
+    总分: <span id="global-score">0</span>
+</div>
+
+<div id="reward-modal" class="modal-overlay">
+    <div class="modal-content">
+        <div id="modal-emoji" class="modal-emoji">🏆</div>
+        <div id="modal-title" class="modal-title">太棒了！</div>
+        <div id="modal-desc" class="modal-desc">你获得了 100 分！</div>
+        <button class="btn btn-success" onclick="closeModal()" style="font-size: 1.2em; padding: 10px 40px;">继续 (Lanjut)</button>
+    </div>
+</div>
+
+<header>
+    <h1>互动中文：第一课</h1>
+    <p class="subtitle">今天我们学习核心词汇：<strong>“喜欢”</strong></p>
+</header>
+
+<div class="main-container">
+    <nav class="tabs">
+        <div class="tab active" onclick="showTab(1)">1. 认识汉字</div>
+        <div class="tab" onclick="showTab(2)">2. 口语练习</div>
+        <div class="tab" onclick="showTab(3)">3. 书写练习</div>
+        <div class="tab" onclick="showTab(4)">4. 造句游戏</div>
+    </nav>
+
+    <div id="tab1" class="content active">
+        <h2>什么是“喜欢”？</h2>
+        <p class="explanation"><strong>喜欢 (xǐ huan)</strong> 指对人或事物有好感，觉得不错，心里感到高兴。🥰</p>
+        
+        <div style="border-top: 1px solid #eee; margin-top: 20px; padding-top: 20px;">
+            <p class="instr"><strong>游戏时间：</strong> 请点击浮上来的<strong>“喜欢”</strong>气球！<br>不要点错哦！(+10分)</p>
+            
+            <div id="balloon-game-area"></div>
+            <div style="text-align:center; margin-top:15px;">
+                <button class="btn" id="start-balloon-btn" onclick="startBalloonGame()">开始游戏</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab2" class="content">
+        <h2>口语练习</h2>
+        <p class="instr">点击下方麦克风按钮，大声读出 <strong>"xǐ huan"</strong>。读对可得 +20分！</p>
+        
+        <div class="reading-card">
+            <h1 class="big-hanzi">喜欢</h1>
+            <p class="big-pinyin">xǐ huan</p>
+            
+            <button class="btn" id="mic-btn" onclick="startSpeakingPractice()" style="font-size: 1.2em; border-radius: 50px; padding: 15px 30px;">
+                🎙️ 按住说话
+            </button>
+            
+            <div id="speaking-feedback">准备好后请点击上方按钮。</div>
+            
+            <button class="btn" onclick="playAudio('喜欢')" style="margin-top: 20px; background: #7f8c8d;">🔊 听示范</button>
+        </div>
+    </div>
+
+    <div id="tab3" class="content">
+        <h2>汉字书写练习</h2>
+        <p class="instr">写对一个字可得 +15分！</p>
+        
+        <div id="writing-mode-selector">
+            模式：
+            <button class="mode-btn active" onclick="setWritingMode('ask')" id="mode-ask">1. 提示书写</button>
+            <button class="mode-btn" onclick="setWritingMode('quiz')" id="mode-quiz">2. 自主书写</button>
+        </div>
+
+        <div class="character-practice-zone">
+            <div class="writer-containers">
+                <div class="writer-box-wrap">
+                    <div class="writer-title">喜</div>
+                    <div id="char-xi" style="width:150px; height:150px; border:1px solid #ccc; background:#fff;"></div>
+                    <div class="target-pinyin">xǐ</div>
+                </div>
+                <div class="writer-box-wrap">
+                    <div class="writer-title">欢</div>
+                    <div id="char-huan" style="width:150px; height:150px; border:1px solid #ccc; background:#fff;"></div>
+                    <div class="target-pinyin">huan</div>
+                </div>
+            </div>
+            <div style="text-align:center;">
+                <button class="btn" onclick="animateWriting()">▶️ 播放演示</button>
+                <button class="btn btn-success" onclick="startWritingQuiz()">✍️ 开始练习</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab4" class="content">
+        <div id="sentence-game-content">
+            <div class="level-header">
+                <span class="level-title" id="game-level-name">第一关</span>
+                <span class="progress-text" id="game-progress">进度 0/0</span>
+            </div>
+
+            <div class="game-main-area">
+                <h2>请造句</h2>
+                <p class="sentence-display" id="sentence-translation">pinyin...</p>
+                <p class="instr">点击下方的词语，排成正确的中文句子。(+30分)</p>
+
+                <div class="drop-zone" id="drop-zone"></div>
+                <div class="word-pool" id="word-pool"></div>
+            </div>
+
+            <div id="game-feedback-msg" class="message"></div>
+            
+            <div class="game-controls">
+                <button class="btn" onclick="resetCurrentSentence()" id="btn-reset">🔄 重来</button>
+                <button class="btn btn-success" onclick="checkSentenceResult()" id="btn-check">✔️ 检查</button>
+                <button class="btn btn-accent" onclick="loadNextSentence()" id="btn-next" style="display:none;">👉 下一句</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const isTouch = 'ontouchstart' in window;
+
+    // --- 系统发音 ---
+    function playAudio(text) {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = "zh-CN"; 
+            utterance.rate = 0.8; 
+            window.speechSynthesis.speak(utterance);
+        }
+    }
+
+    // --- 积分系统与奖励系统 (Score & Reward System) ---
+    let globalScore = 0;
+    let milestones = { 80: false, 90: false, 100: false }; // Melacak pencapaian agar pop-up tidak berulang
+
+    function addScore(points) {
+        globalScore += points;
+        if (globalScore < 0) globalScore = 0; 
+        
+        const scoreSpan = document.getElementById('global-score');
+        const scoreBoard = document.getElementById('global-score-board');
+        
+        scoreSpan.textContent = globalScore;
+        
+        scoreBoard.classList.remove('score-pop');
+        void scoreBoard.offsetWidth; 
+        scoreBoard.classList.add('score-pop');
+
+        checkMilestones(globalScore);
+    }
+
+    function checkMilestones(score) {
+        if (score >= 100 && !milestones[100]) {
+            milestones[100] = true;
+            showModal("🏆", "完美！(Sempurna!)", "恭喜你达到 100 分，获得冠军奖杯！");
+            playAudio("完美，恭喜你获得一百分");
+        } else if (score >= 90 && !milestones[90]) {
+            milestones[90] = true;
+            showModal("🥇", "太优秀了！(Sangat Unggul!)", "突破 90 分，获得金牌！继续努力！");
+            playAudio("太优秀了");
+        } else if (score >= 80 && !milestones[80]) {
+            milestones[80] = true;
+            showModal("🥈", "表现不错！(Bagus!)", "达到 80 分，获得银牌！加油！");
+            playAudio("表现不错");
+        }
+    }
+
+    // 弹窗控制 (Modal Controller)
+    function showModal(emoji, title, desc) {
+        document.getElementById('modal-emoji').textContent = emoji;
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-desc').textContent = desc;
+        document.getElementById('reward-modal').style.display = 'flex';
+    }
+
+    function closeModal() {
+        document.getElementById('reward-modal').style.display = 'none';
+    }
+
+    // 最终关卡评估 (Final Level Evaluation)
+    function evaluateFinalScore() {
+        let emoji, title, desc, audioText;
+        if (globalScore >= 100) {
+            emoji = "🏆"; title = "完美通关！"; desc = `你的总分是 ${globalScore} 分！你是个小天才！(Pintar sekali!)`; audioText = "完美通关，太棒了";
+        } else if (globalScore >= 90) {
+            emoji = "🥇"; title = "非常优秀！"; desc = `你的总分是 ${globalScore} 分！继续保持！(Pertahankan!)`; audioText = "非常优秀";
+        } else if (globalScore >= 80) {
+            emoji = "🥈"; title = "表现不错！"; desc = `你的总分是 ${globalScore} 分！还有进步空间哦。(Masih bisa ditingkatkan.)`; audioText = "表现不错";
+        } else if (globalScore >= 60) {
+            emoji = "⭐️"; title = "恭喜过关！"; desc = `你的总分是 ${globalScore} 分！刚好及格，下次再高点！(Lulus, semangat!)`; audioText = "恭喜过关";
+        } else {
+            // Evaluasi Jika di bawah 60 (Encouragement)
+            emoji = "💪"; title = "继续努力！(Terus Berusaha!)"; desc = `你的总分是 ${globalScore} 分。不要灰心，多练习几次一定会更好！(Jangan sedih, latihan lagi!)`; audioText = "继续努力，不要灰心";
+        }
+        showModal(emoji, title, desc);
+        playAudio(audioText);
+    }
+
+    // --- 导航 (Navigation) ---
+    function showTab(tabIndex) {
+        document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === tabIndex - 1));
+        document.querySelectorAll('.content').forEach((c, i) => c.classList.toggle('active', i === tabIndex - 1));
+        
+        if (tabIndex !== 1) stopBalloonGame();
+        if (tabIndex === 3) initHanziWriter();
+        if (tabIndex === 4 && !sentenceGameState.initialized) initSentenceGame();
+    }
+
+    /* TAB 1: 气球游戏 */
+    let balloonGameInterval;
+    const gameArea = document.getElementById('balloon-game-area');
+    const targetHanzi = "喜欢";
+    const fillerHanzi = ["欢喜", "不喜欢", "你好", "西瓜", "我", "猫"];
+
+    function startBalloonGame() {
+        if (balloonGameInterval) stopBalloonGame();
+        document.getElementById('start-balloon-btn').textContent = "重新开始";
+        balloonGameInterval = setInterval(createBalloon, 1500); 
+        createBalloon();
+    }
+
+    function stopBalloonGame() {
+        clearInterval(balloonGameInterval);
+        balloonGameInterval = null;
+        document.querySelectorAll('.balloon').forEach(b => b.remove());
+    }
+
+    function createBalloon() {
+        const balloon = document.createElement('div');
+        const isTarget = Math.random() > 0.4;
+        balloon.className = `balloon v${Math.floor(Math.random()*3)+1}`;
+        balloon.textContent = isTarget ? targetHanzi : fillerHanzi[Math.floor(Math.random()*fillerHanzi.length)];
+        
+        const maxWidth = gameArea.clientWidth - 70;
+        balloon.style.left = Math.random() * maxWidth + 'px';
+        balloon.style.animation = `floatUp ${Math.random() * 3 + 6}s linear forwards`;
+        
+        const eventType = isTouch ? 'touchstart' : 'click';
+        balloon.addEventListener(eventType, function(e) {
+            e.preventDefault();
+            if (balloon.classList.contains('pop-effect')) return;
+
+            if (isTarget) {
+                addScore(10); 
+                balloon.classList.add('pop-effect');
+                playAudio("对"); 
+            } else {
+                addScore(-5); 
+                balloon.style.background = "#e74c3c";
+                balloon.textContent = "✖️";
+                playAudio("不对"); 
+            }
+            setTimeout(() => balloon.remove(), 300);
+        });
+        balloon.addEventListener('animationend', () => balloon.remove());
+        gameArea.appendChild(balloon);
+    }
+
+    /* TAB 2: 口语练习 */
+    function startSpeakingPractice() {
+        const feedback = document.getElementById('speaking-feedback');
+        const micBtn = document.getElementById('mic-btn');
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        if (!SpeechRecognition) {
+            feedback.innerHTML = "<span style='color:red;'>抱歉，您的浏览器不支持麦克风。请用 Chrome。</span>"; return;
+        }
+
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'zh-CN'; recognition.interimResults = false; recognition.maxAlternatives = 1;
+
+        recognition.onstart = function() {
+            micBtn.textContent = "🎙️ 正在听..."; micBtn.style.backgroundColor = "var(--accent)";
+            feedback.innerHTML = "请说话..."; feedback.style.backgroundColor = "#fff3cd";
+        };
+
+        recognition.onresult = function(event) {
+            const speechResult = event.results[0][0].transcript;
+            if (speechResult.includes("喜欢")) {
+                feedback.innerHTML = `听到：<strong>"${speechResult}"</strong> <br><br><span style='color:var(--success); font-weight:bold;'>🎉 发音非常标准！ (+20分)</span>`;
+                feedback.style.backgroundColor = "#d4edda";
+                addScore(20); playAudio("非常好！"); 
+            } else {
+                feedback.innerHTML = `听到：<strong>"${speechResult}"</strong> <br><br><span style='color:var(--error); font-weight:bold;'>❌ 不太准确哦。请听示范后再试一次。</span>`;
+                feedback.style.backgroundColor = "#f8d7da";
+                setTimeout(() => playAudio("喜欢"), 1500);
+            }
+        };
+
+        recognition.onend = function() {
+            micBtn.textContent = "🎙️ 按住说话"; micBtn.style.backgroundColor = "var(--primary)";
+        };
+        recognition.start();
+    }
+
+    /* TAB 3: 书写练习 */
+    let writerXi, writerHuan, hanziWriterInitialized = false, currentWritingMode = 'ask';
+
+    function initHanziWriter() {
+        if (hanziWriterInitialized) return;
+        const opts = { width: 150, height: 150, padding: 5, strokeAnimationSpeed: 1, delayBetweenStrokes: 50, strokeColor: '#5c67f2' };
+        writerXi = HanziWriter.create('char-xi', '喜', opts);
+        writerHuan = HanziWriter.create('char-huan', '欢', opts);
+        hanziWriterInitialized = true;
+    }
+
+    function setWritingMode(mode) {
+        currentWritingMode = mode;
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(`mode-${mode}`).classList.add('active');
+        writerXi.cancelQuiz(); writerHuan.cancelQuiz();
+    }
+
+    function animateWriting() {
+        writerXi.animateCharacter(); setTimeout(() => writerHuan.animateCharacter(), 2500);
+    }
+
+    function startWritingQuiz() {
+        const quizOpts = {
+            onComplete: function(data) {
+                addScore(15); 
+                if (data.character === '喜') {
+                    playAudio("好"); setTimeout(() => writerHuan.quiz(quizOpts), 500);
+                } else {
+                    playAudio("真棒"); alert("全部写对了！获得 +30分");
+                }
+            }
+        };
+        quizOpts.showOutline = (currentWritingMode !== 'quiz');
+        quizOpts.showHintAfterMisses = (currentWritingMode === 'quiz') ? 9999 : 1;
+        writerXi.quiz(quizOpts);
+    }
+
+    /* TAB 4: 造句游戏 */
+    const sentenceData = [
+        { levelName: "第一关：基础", sentences: [{ cn: ["我", "喜欢", "你"], pinyin: "wǒ xǐ huan nǐ" }, { cn: ["他", "喜欢", "猫"], pinyin: "tā xǐ huan māo" }] },
+        { levelName: "第二关：吃喝", sentences: [{ cn: ["她", "喜欢", "吃", "苹果"], pinyin: "tā xǐ huan chī píng guǒ" }, { cn: ["我", "不喜欢", "喝", "咖啡"], pinyin: "wǒ bù xǐ huan hē kā fēi" }] },
+        { levelName: "第三关：兴趣", sentences: [{ cn: ["我", "喜欢", "学", "中文"], pinyin: "wǒ xǐ huan xué zhōng wén" }] }
+    ];
+
+    let sentenceGameState = { initialized: false, currentLevelIdx: 0, currentSentenceIdx: 0, selectedWords: [], correctWordsArray: [] };
+
+    function initSentenceGame() {
+        sentenceGameState.initialized = true; loadSentence(0, 0);
+    }
+
+    function loadSentence(levelIdx, sentenceIdx) {
+        sentenceGameState.currentLevelIdx = levelIdx; sentenceGameState.currentSentenceIdx = sentenceIdx;
+        sentenceGameState.selectedWords = [];
+        
+        const data = sentenceData[levelIdx], sentence = data.sentences[sentenceIdx];
+        sentenceGameState.correctWordsArray = sentence.cn;
+
+        document.getElementById('game-level-name').textContent = data.levelName;
+        document.getElementById('game-progress').textContent = `进度 ${sentenceIdx + 1}/${data.sentences.length}`;
+        document.getElementById('sentence-translation').textContent = sentence.pinyin;
+        
+        document.getElementById('game-feedback-msg').textContent = "";
+        document.getElementById('drop-zone').className = "drop-zone";
+        document.getElementById('btn-check').style.display = 'inline-block';
+        document.getElementById('btn-reset').style.display = 'inline-block';
+        document.getElementById('btn-next').style.display = 'none';
+
+        renderDropZone(); renderWordPool(sentence.cn);
+    }
+
+    function renderWordPool(correctWords) {
+        const pool = document.getElementById('word-pool'); pool.innerHTML = "";
+        const shuffled = [...correctWords].sort(() => Math.random() - 0.5); 
+        shuffled.forEach((word, idx) => {
+            const wordEl = document.createElement('div');
+            wordEl.className = 'word'; wordEl.textContent = word; wordEl.id = `word-${idx}`;
+            wordEl.onclick = () => selectWord(word, `word-${idx}`);
+            pool.appendChild(wordEl);
+        });
+    }
+
+    function renderDropZone() {
+        const zone = document.getElementById('drop-zone'); zone.innerHTML = "";
+        sentenceGameState.selectedWords.forEach((wordObj, idx) => {
+            const wordEl = document.createElement('div');
+            wordEl.className = 'word'; wordEl.textContent = wordObj.word;
+            wordEl.onclick = () => deselectWord(idx); 
+            zone.appendChild(wordEl);
+        });
+    }
+
+    function selectWord(wordText, wordId) {
+        sentenceGameState.selectedWords.push({word: wordText, poolId: wordId});
+        document.getElementById(wordId).classList.add('used');
+        renderDropZone(); document.getElementById('game-feedback-msg').textContent = ""; document.getElementById('drop-zone').className = "drop-zone";
+    }
+
+    function deselectWord(index) {
+        const removed = sentenceGameState.selectedWords.splice(index, 1)[0];
+        document.getElementById(removed.poolId).classList.remove('used');
+        renderDropZone(); document.getElementById('drop-zone').className = "drop-zone";
+    }
+
+    function resetCurrentSentence() {
+        sentenceGameState.selectedWords = [];
+        document.querySelectorAll('.word-pool .word').forEach(w => w.classList.remove('used'));
+        renderDropZone(); document.getElementById('game-feedback-msg').textContent = ""; document.getElementById('drop-zone').className = "drop-zone";
+    }
+
+    function checkSentenceResult() {
+        const submitted = sentenceGameState.selectedWords.map(obj => obj.word).join("");
+        const correct = sentenceGameState.correctWordsArray.join("");
+        const feedback = document.getElementById('game-feedback-msg');
+        const dropZone = document.getElementById('drop-zone');
+
+        if (submitted === correct) {
+            feedback.textContent = "🎉 非常好！ (+30分)"; feedback.style.color = "var(--success)"; dropZone.className = "drop-zone correct-zone";
+            playAudio(correct); addScore(30); 
+            document.getElementById('btn-check').style.display = 'none'; document.getElementById('btn-reset').style.display = 'none'; document.getElementById('btn-next').style.display = 'inline-block';
+        } else {
+            feedback.textContent = "❌ 不对哦，再试一次。"; feedback.style.color = "var(--error)"; dropZone.className = "drop-zone error-zone";
+            playAudio("不对");
+        }
+    }
+
+    function loadNextSentence() {
+        let lIdx = sentenceGameState.currentLevelIdx, sIdx = sentenceGameState.currentSentenceIdx;
+        sIdx++; 
+        if (sIdx >= sentenceData[lIdx].sentences.length) { sIdx = 0; lIdx++; }
+
+        if (lIdx >= sentenceData.length) {
+            // Evaluasi skor akhir alih-alih peringatan biasa
+            evaluateFinalScore();
+            loadSentence(0, 0); // Ulangi permainan di belakang layar
+        } else {
+            loadSentence(lIdx, sIdx);
+        }
+    }
+</script>
+
+</body>
+</html>
